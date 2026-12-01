@@ -3,11 +3,14 @@
 import Image from 'next/image';
 import Link from 'next/link';
 import { useEffect, useRef, useState } from 'react';
-import { ArrowRight, Mic, Send, Volume2, VolumeX } from 'lucide-react';
+import { ArrowRight, Bell, ChartNoAxesCombined, ClipboardCheck, FlaskConical, MessageCircle, Mic, RefreshCw, Send, Volume2, VolumeX } from 'lucide-react';
 import { supabaseBrowser } from '../../../lib/supabase';
 import { answerQuestion, services, type Answer, type Snapshot } from '../../../lib/decision-assistant';
 
 import robot from './robot.module.css';
+import workspace from './workspace.module.css';
+
+const serviceIcons = { data: MessageCircle, alerts: Bell, risk: ChartNoAxesCombined, scenario: FlaskConical, actions: ClipboardCheck };
 
 type SpeechInput = {
   lang: string;
@@ -32,7 +35,8 @@ export default function DecisionAssistant() {
   const utterance = useRef<SpeechSynthesisUtterance | null>(null);
   const microphone = useRef<SpeechInput | null>(null);
   const stage = useRef<HTMLDivElement>(null);
-  const latest = useRef<HTMLDivElement>(null);
+  const log = useRef<HTMLDivElement>(null);
+  const input = useRef<HTMLTextAreaElement>(null);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -61,7 +65,7 @@ export default function DecisionAssistant() {
       window.speechSynthesis.cancel();
     }
   }, []);
-  useEffect(() => { if (history.length) latest.current?.scrollIntoView({ block: 'nearest' }); }, [history]);
+  useEffect(() => { if (history.length && log.current) log.current.scrollTop = log.current.scrollHeight; }, [history]);
 
   useEffect(() => {
     if (listening || reading !== null) stage.current?.scrollIntoView({ block: 'nearest' });
@@ -136,7 +140,10 @@ export default function DecisionAssistant() {
     stopReading();
     const speech = new SpeechRecognition();
     speech.lang = 'ar-SA';
-    speech.onresult = event => setQuestion((event.results[0]?.[0]?.transcript ?? '').slice(0, 500));
+    speech.onresult = event => {
+      setQuestion((event.results[0]?.[0]?.transcript ?? '').slice(0, 500));
+      input.current?.focus();
+    };
     speech.onerror = () => setSpeechNotice('توقف الإملاء الصوتي. يمكنك كتابة السؤال أو محاولة استخدام الميكروفون مجددًا.');
     speech.onend = () => { microphone.current = null; setListening(false); };
     setSpeechNotice('');
@@ -150,29 +157,19 @@ export default function DecisionAssistant() {
     }
   }
 
-  return <main dir="rtl" className="min-h-screen bg-slate-100 text-slate-900">
-    <header className="bg-[#0b2244] px-5 py-5 text-white">
-      <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-4">
-        <h1 className="flex items-center gap-3 text-2xl font-black"><Image src="/portal-brand.svg" alt="" width={38} height={38} className="rounded-lg" /> مساعد القرار الذكي</h1>
-        <Link href="/admin" className="flex items-center gap-2 text-sm text-white"><ArrowRight size={16} /> لوحة مدير النظام</Link>
+  return <main dir="rtl" className={workspace.page}>
+    <a href="#question" className="sr-only focus:not-sr-only focus:inline-block focus:m-3 focus:rounded-lg focus:bg-white focus:p-3">انتقل إلى كتابة السؤال</a>
+    <header className={`${workspace.header} px-4 py-4 sm:px-6`}>
+      <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-4">
+        <h1 className="flex items-center gap-3 text-xl font-black sm:text-2xl"><Image src="/portal-brand.svg" alt="" width={38} height={38} className="rounded-lg" /> مساعد القرار الذكي</h1>
+        <Link href="/admin" className="inline-flex min-h-11 items-center gap-2 rounded-lg border border-slate-200 px-3 text-sm font-bold text-[#15395e] hover:bg-slate-50"><ArrowRight size={16} /> لوحة مدير النظام</Link>
       </div>
     </header>
     {!snapshot ? <div className="mx-auto mt-8 max-w-xl rounded-2xl bg-white p-6" role="status">
       {error || 'جارٍ التحقق من الصلاحية وتحميل المؤشرات…'}
       {error && <button className="mr-3 underline" onClick={() => { setError(''); setRevision(x => x + 1); }}>إعادة المحاولة</button>}
-    </div> : <div className="mx-auto grid max-w-6xl gap-5 p-4 md:grid-cols-[16rem_minmax(0,1fr)]">
-      <aside className="rounded-2xl bg-[#112d51] p-4 text-white">
-        <nav aria-label="خدمات مساعد القرار" className="grid gap-2">
-          {services.map(service => <button key={service.id} onClick={() => ask(service.question, service.id)}
-            className="rounded-xl bg-white/10 px-4 py-3 text-right font-bold hover:bg-teal-700">{service.label}</button>)}
-        </nav>
-        <label className="mt-6 block text-sm">مستهدف الحضور (%)
-          <input type="number" min="1" max="100" value={target} onChange={e => setTarget(e.target.value)}
-            className="mt-2 w-full rounded-lg bg-white px-3 py-2 text-slate-900" />
-        </label>
-        <button className="mt-4 text-sm underline" onClick={() => { stopReading(); microphone.current?.abort(); setSnapshot(undefined); setHistory([]); setRevision(x => x + 1); }}>تحديث البيانات</button>
-      </aside>
-      <section className="min-w-0 rounded-2xl border border-slate-200 bg-white p-4 md:p-6" aria-label="المحادثة">
+    </div> : <div className={`${workspace.layout} mx-auto max-w-7xl p-3 sm:p-5`}>
+      <section className={`${workspace.panel} p-3 sm:p-5`} aria-label="المحادثة">
         <div ref={stage} className={robot.stage}
           data-state={reading !== null ? 'speaking' : listening ? 'listening' : history.length ? 'compact' : 'welcome'}>
           <div className={robot.scene} aria-hidden="true">
@@ -203,25 +200,23 @@ export default function DecisionAssistant() {
             </button>
           </div>
         </div>
-        {!history.length && <div className="rounded-xl bg-teal-50 p-5">
-          <h2 className="text-xl font-black text-teal-900">اسأل عن الحضور والزيارات الإشرافية</h2>
-          <button className="mt-3 text-right text-sm font-bold text-teal-800 underline" onClick={() => ask(services[0].question)}>{services[0].question}</button>
-        </div>}
-        <div role="log" aria-label="الأسئلة والإجابات" className="max-h-[55vh] space-y-5 overflow-y-auto">
+        {!history.length && <button type="button" className="mb-4 inline-flex min-h-11 items-center gap-2 rounded-lg border border-blue-200 bg-blue-50 px-3 text-start text-sm font-bold text-[#16477a]"
+          onClick={() => ask(services[0].question)}><MessageCircle size={16} aria-hidden />{services[0].question}</button>}
+        <div ref={log} role="log" tabIndex={history.length ? 0 : undefined} aria-label="الأسئلة والإجابات" className="max-h-[52vh] space-y-4 overflow-y-auto rounded-lg">
           {history.map(({ question: asked, answer }, index) => <article key={index} className="space-y-3">
-            <p className="rounded-xl bg-teal-100 p-3 font-bold">{asked}</p>
+            <p className="ms-auto w-fit max-w-full break-words rounded-xl bg-[#e6f0fb] px-4 py-3 font-semibold"><span className="sr-only">سؤالك </span>{asked}</p>
             <div className="rounded-xl border border-slate-200 p-4">
               <div className="mb-2 flex items-center justify-between gap-2">
                 <span className="text-sm font-bold text-[#112d51]">روبوت رفاد</span>
                 <button type="button" onClick={() => readAnswer(index, answer.text)}
-                  className="flex items-center gap-1.5 rounded-lg bg-blue-50 px-2.5 py-2 text-sm font-bold text-[#112d51]"
+                  className="flex min-h-11 items-center gap-1.5 rounded-lg bg-blue-50 px-2.5 py-2 text-sm font-bold text-[#112d51]"
                   aria-pressed={reading === index}>
                   {reading === index ? <VolumeX size={16} aria-hidden /> : <Volume2 size={16} aria-hidden />}
                   {reading === index ? 'إيقاف القراءة' : 'استمع للملخص'}
                 </button>
               </div>
               <p>{answer.text}</p>
-              {!!answer.rows?.length && <div className="mt-3 overflow-x-auto"><table className="w-full text-right text-sm">
+              {!!answer.rows?.length && <div className={`${workspace.table} mt-3`} tabIndex={0} role="region" aria-label="جدول النتائج"><table className="w-full text-start text-sm">
                 <thead className="bg-slate-100"><tr>{answer.headers?.map(label => <th scope="col" className="p-2" key={label}>{label}</th>)}</tr></thead>
                 <tbody>{answer.rows.map((row, i) => <tr className="border-b border-slate-100" key={i}>
                   {row.map((cell, j) => <td className="p-2" key={j}>{cell}</td>)}</tr>)}</tbody>
@@ -230,17 +225,55 @@ export default function DecisionAssistant() {
               <p className="mt-3 text-xs text-slate-600">المصدر: الالتزام والامتثال · البيانات المتاحة من {snapshot.since} إلى {snapshot.date}</p>
             </div>
           </article>)}
-          <div ref={latest} />
         </div>
-        <form className="mt-5 flex items-center gap-2" onSubmit={event => { event.preventDefault(); ask(question); }}>
-          <input aria-label="اكتب سؤالك" placeholder="اسأل عن الحضور أو الزيارات…" maxLength={500} value={question}
-            onChange={event => setQuestion(event.target.value)} className="min-w-0 flex-1 rounded-xl border border-slate-300 p-3" />
-          <button type="button" aria-label={listening ? 'إيقاف الإملاء' : 'إملاء السؤال'} aria-pressed={listening}
-            onClick={dictate} className="rounded-xl bg-slate-100 p-3"><Mic size={20} /></button>
-          <button aria-label="إرسال السؤال" disabled={!question.trim()} className="rounded-xl bg-teal-700 p-3 text-white disabled:opacity-50"><Send size={20} /></button>
+        <form className={`${workspace.composer} mt-4`} onSubmit={event => {
+          event.preventDefault();
+          ask(question);
+          input.current?.focus();
+        }}>
+          <label htmlFor="question" className="text-sm font-bold">سؤالك لروبوت رفاد</label>
+          <textarea ref={input} id="question" rows={2} placeholder="اكتب سؤالًا عن الحضور أو الزيارات…" maxLength={500} value={question}
+            onChange={event => setQuestion(event.target.value)}
+            onKeyDown={event => {
+              if (event.key === 'Enter' && !event.shiftKey && !event.nativeEvent.isComposing) {
+                event.preventDefault();
+                event.currentTarget.form?.requestSubmit();
+              }
+            }} />
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <button type="button" aria-pressed={listening} onClick={dictate}
+              className="inline-flex min-h-11 items-center gap-2 rounded-lg border border-slate-300 bg-white px-3 text-sm font-bold text-[#15395e]">
+              <Mic size={18} aria-hidden />{listening ? 'إيقاف الإملاء' : 'إملاء صوتي'}
+            </button>
+            <button type="submit" disabled={!question.trim()}
+              className="inline-flex min-h-11 items-center gap-2 rounded-lg bg-[#124e89] px-4 text-sm font-bold text-white hover:bg-[#0c3967] disabled:opacity-50">
+              <Send size={17} aria-hidden /> إرسال السؤال
+            </button>
+          </div>
+          {speechNotice && <p role="status" className="text-sm text-slate-700">{speechNotice}</p>}
         </form>
-        <p role="status" className="mt-2 text-sm text-slate-600">{speechNotice}</p>
       </section>
+      <aside className={`${workspace.panel} ${workspace.sidebar} p-4`}>
+        <h2 className="mb-3 font-black">خدمات المساعد</h2>
+        <nav aria-label="خدمات مساعد القرار" className={workspace.shortcuts}>
+          {services.map(service => {
+            const Icon = serviceIcons[service.id];
+            return <button type="button" key={service.id} className={workspace.shortcut} onClick={() => {
+              ask(service.question, service.id);
+              input.current?.focus();
+            }}><Icon size={18} aria-hidden />{service.label}</button>;
+          })}
+        </nav>
+        <div className="mt-5 border-t border-slate-200 pt-4">
+          <label htmlFor="attendance-target" className="block text-sm font-bold">مستهدف الحضور (%)</label>
+          <input id="attendance-target" type="number" min="1" max="100" value={target} onChange={e => setTarget(e.target.value)}
+            className="mt-2 min-h-11 w-full rounded-lg border border-slate-300 bg-white px-3 text-slate-900" />
+          <button type="button" className="mt-2 inline-flex min-h-11 items-center gap-2 rounded-lg px-2 text-sm font-bold text-[#15568f] hover:bg-blue-50"
+            onClick={() => { stopReading(); microphone.current?.abort(); setSnapshot(undefined); setHistory([]); setRevision(x => x + 1); }}>
+            <RefreshCw size={16} aria-hidden /> تحديث البيانات
+          </button>
+        </div>
+      </aside>
     </div>}
   </main>;
 }

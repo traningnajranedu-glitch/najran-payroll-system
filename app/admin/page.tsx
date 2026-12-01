@@ -750,6 +750,9 @@ async function deletePeriod(p:Period){
         {error&&<div className="bg-red-50 text-red-800 border border-red-100 rounded-xl px-4 py-3">{error}</div>}
 
         {tab==='overview'&&<div className="rifad-overview space-y-4">
+          <a href="/admin/decision-assistant" className="flex min-h-14 items-center gap-3 rounded-2xl border border-blue-200 bg-white px-4 py-3 font-bold text-[#143f70] shadow-sm hover:bg-blue-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-700">
+            <Sparkles size={20} aria-hidden /> فتح مساعد القرار الذكي
+          </a>
           <div className="rifad-quick-services grid grid-cols-2 md:grid-cols-4 xl:grid-cols-7 gap-3">
             {([['schools','إدارة المدارس',Building2],['teachers','بيانات الموظفين',Users],['payroll','مسيرات الرواتب',ClipboardList],['activities','الأنشطة والفعاليات',PartyPopper],['kpi','مؤشرات الأداء',BarChart3],['whatsapp','التواصل مع المدارس',MessageCircle],['compliance','الالتزام والامتثال',ShieldCheck]] as const).map(([key,label,Icon],i)=><button key={key} type="button" onClick={()=>go(key)} className={`rifad-quick-tile rifad-quick-${i} rounded-2xl p-4 flex flex-col items-center gap-3 text-center text-white`}><Icon size={27} strokeWidth={1.8}/><span className="font-bold text-xs md:text-sm">{label}</span><span className="text-[#f5cf77] text-lg" aria-hidden="true">←</span></button>)}
           </div>

@@ -1,0 +1,89 @@
+.page {
+  min-height: 100vh;
+  background: #f2f6fa;
+  color: #122947;
+}
+
+.page :is(button, a, input, [tabindex]):focus-visible {
+  outline: 3px solid #125ab1;
+  outline-offset: 3px;
+}
+
+.header {
+  border-bottom: 1px solid #d9e4ef;
+  background: white;
+}
+
+.layout {
+  display: grid;
+  gap: 1.15rem;
+  align-items: start;
+}
+
+.panel {
+  min-width: 0;
+  border: 1px solid #dce5ef;
+  border-radius: 1.25rem;
+  background: #fff;
+  box-shadow: 0 4px 18px #112d5109;
+}
+
+.shortcuts {
+  display: grid;
+  gap: .6rem;
+}
+
+.shortcut {
+  display: flex;
+  min-height: 48px;
+  width: 100%;
+  align-items: center;
+  gap: .65rem;
+  padding: .6rem .75rem;
+  border: 1px solid #dce6f0;
+  border-radius: .85rem;
+  background: #fff;
+  text-align: start;
+  font-size: .9rem;
+  font-weight: 700;
+}
+
+.shortcut:hover { background: #edf6ff; border-color: #9bbde0; }
+.shortcut svg { flex: none; color: #15568f; }
+
+.composer {
+  display: grid;
+  gap: .65rem;
+  border: 1px solid #d3e0ec;
+  border-radius: 1rem;
+  background: #f7fafc;
+  padding: .85rem;
+}
+
+.composer textarea {
+  field-sizing: content;
+  width: 100%;
+  min-height: 3rem;
+  max-height: 10rem;
+  border: 1px solid #aebfd2;
+  border-radius: .7rem;
+  background: #fff;
+  padding: .6rem .75rem;
+  resize: vertical;
+}
+
+.page textarea:focus-visible {
+  outline: 3px solid #125ab1;
+  outline-offset: 2px;
+}
+
+.table {
+  overflow-x: auto;
+  border: 1px solid #dce5ef;
+  border-radius: .7rem;
+}
+
+@media (min-width: 900px) {
+  .layout { grid-template-columns: minmax(0, 1fr) 17rem; }
+  .sidebar { position: sticky; top: 1rem; }
+}
