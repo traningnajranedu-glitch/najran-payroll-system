@@ -31,6 +31,7 @@ export default function DecisionAssistant() {
   const [reading, setReading] = useState<number | null>(null);
   const utterance = useRef<SpeechSynthesisUtterance | null>(null);
   const microphone = useRef<SpeechInput | null>(null);
+  const stage = useRef<HTMLDivElement>(null);
   const latest = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -61,6 +62,10 @@ export default function DecisionAssistant() {
     }
   }, []);
   useEffect(() => { if (history.length) latest.current?.scrollIntoView({ block: 'nearest' }); }, [history]);
+
+  useEffect(() => {
+    if (listening || reading !== null) stage.current?.scrollIntoView({ block: 'nearest' });
+  }, [listening, reading]);
 
   function ask(value: string, service?: typeof services[number]['id']) {
     const text = value.trim();
@@ -168,23 +173,34 @@ export default function DecisionAssistant() {
         <button className="mt-4 text-sm underline" onClick={() => { stopReading(); microphone.current?.abort(); setSnapshot(undefined); setHistory([]); setRevision(x => x + 1); }}>تحديث البيانات</button>
       </aside>
       <section className="min-w-0 rounded-2xl border border-slate-200 bg-white p-4 md:p-6" aria-label="المحادثة">
-        <div className={`${robot.stage} mb-5 flex flex-wrap items-center justify-center gap-5 rounded-2xl px-4 py-5 text-white sm:justify-start`}
-          data-state={listening ? 'listening' : reading !== null ? 'speaking' : 'ready'}>
-          <div className={robot.avatar} aria-hidden="true">
-            <span className={robot.antenna} />
-            <div className={robot.head}><div className={robot.visor}>
-              <div className={robot.eyes}><span /><span /></div>
-              <div className={robot.mouth}><span /><span /><span /></div>
-            </div></div>
-            <div className={robot.body}>
-              <Image src="/portal-brand.svg" alt="" width={44} height={44} className={robot.badge} />
+        <div ref={stage} className={robot.stage}
+          data-state={reading !== null ? 'speaking' : listening ? 'listening' : history.length ? 'compact' : 'welcome'}>
+          <div className={robot.scene} aria-hidden="true">
+            <div className={robot.platform} />
+            <div className={robot.avatar}>
+              <div className={robot.head}>
+                <div className={robot.visor}>
+                  <div className={robot.eyes}><span /><span /></div>
+                  <div className={robot.mouth}><span /><span /><span /><span /><span /></div>
+                </div>
+              </div>
+              <div className={robot.lower}>
+                <div className={robot.body}>
+                  <Image src="/portal-brand.svg" alt="" width={44} height={44} className={robot.badge} />
+                </div>
+                <div className={robot.feet}><span /><span /></div>
+              </div>
             </div>
           </div>
-          <div className="min-w-0 flex-1 basis-40">
+          <div className={robot.info}>
             <h2 className="text-xl font-black">روبوت رفاد</h2>
             <p className="mt-1 text-sm text-blue-100" role="status">
-              {listening ? 'أستمع إلى سؤالك…' : reading !== null ? 'أقرأ الإجابة…' : history.length ? 'جاهز لسؤالك التالي' : 'جاهز للإجابة عن أسئلتك'}
+              {reading !== null ? 'أقرأ ملخص الإجابة…' : listening ? 'أستمع إلى سؤالك…' : history.length ? 'جاهز لسؤالك التالي' : 'اسألني عن الحضور والزيارات الإشرافية'}
             </p>
+            <button type="button" className={robot.voiceButton} onClick={reading !== null ? stopReading : dictate}>
+              {reading !== null ? <VolumeX size={16} aria-hidden /> : <Mic size={16} aria-hidden />}
+              {reading !== null ? 'إيقاف القراءة' : listening ? 'إيقاف الاستماع' : 'اسأل بالصوت'}
+            </button>
           </div>
         </div>
         {!history.length && <div className="rounded-xl bg-teal-50 p-5">
