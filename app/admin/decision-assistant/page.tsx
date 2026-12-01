@@ -1,10 +1,13 @@
 'use client';
 
+import Image from 'next/image';
 import Link from 'next/link';
 import { useEffect, useRef, useState } from 'react';
-import { ArrowRight, Mic, Send, Sparkles } from 'lucide-react';
+import { ArrowRight, Mic, Send, Volume2, VolumeX } from 'lucide-react';
 import { supabaseBrowser } from '../../../lib/supabase';
 import { answerQuestion, services, type Answer, type Snapshot } from '../../../lib/decision-assistant';
+
+import robot from './robot.module.css';
 
 type SpeechInput = {
   lang: string;
@@ -25,6 +28,8 @@ export default function DecisionAssistant() {
   const [history, setHistory] = useState<Exchange[]>([]);
   const [listening, setListening] = useState(false);
   const [speechNotice, setSpeechNotice] = useState('');
+  const [reading, setReading] = useState<number | null>(null);
+  const utterance = useRef<SpeechSynthesisUtterance | null>(null);
   const microphone = useRef<SpeechInput | null>(null);
   const latest = useRef<HTMLDivElement>(null);
 
@@ -48,7 +53,13 @@ export default function DecisionAssistant() {
     return () => controller.abort();
   }, [revision]);
 
-  useEffect(() => () => microphone.current?.abort(), []);
+  useEffect(() => () => {
+    microphone.current?.abort();
+    if (utterance.current) {
+      utterance.current = null;
+      window.speechSynthesis.cancel();
+    }
+  }, []);
   useEffect(() => { if (history.length) latest.current?.scrollIntoView({ block: 'nearest' }); }, [history]);
 
   function ask(value: string, service?: typeof services[number]['id']) {
@@ -59,10 +70,51 @@ export default function DecisionAssistant() {
       setSpeechNotice('أدخل مستهدف حضور بين ١ و١٠٠.');
       return;
     }
+    stopReading();
+    microphone.current?.abort();
     const answer = answerQuestion(snapshot, text, threshold, service, history.at(-1)?.answer);
     setHistory(previous => [...previous, { question: text, answer }]);
     setQuestion('');
     setSpeechNotice('');
+  }
+
+  function stopReading() {
+    if (!utterance.current) return;
+    utterance.current = null;
+    window.speechSynthesis.cancel();
+    setReading(null);
+  }
+
+  function readAnswer(index: number, text: string) {
+    if (!('speechSynthesis' in window) || typeof SpeechSynthesisUtterance === 'undefined') {
+      setSpeechNotice('قراءة الإجابات صوتيًا غير متاحة في هذا المتصفح.');
+      return;
+    }
+    stopReading();
+    if (reading === index) return;
+    microphone.current?.abort();
+    const speech = new SpeechSynthesisUtterance(text);
+    const voices = window.speechSynthesis.getVoices();
+    const arabic = voices.find(voice => voice.lang.toLowerCase() === 'ar-sa') ??
+      voices.find(voice => voice.lang.toLowerCase().startsWith('ar'));
+    if (arabic) speech.voice = arabic;
+    speech.lang = arabic?.lang ?? 'ar-SA';
+    function finish(failed = false) {
+      if (utterance.current !== speech) return;
+      utterance.current = null;
+      setReading(null);
+      if (failed) setSpeechNotice('تعذرت القراءة الصوتية. تحقق من توفر صوت عربي على الجهاز.');
+    }
+    speech.onend = () => finish();
+    speech.onerror = () => finish(true);
+    utterance.current = speech;
+    setSpeechNotice('');
+    setReading(index);
+    try {
+      window.speechSynthesis.speak(speech);
+    } catch {
+      finish(true);
+    }
   }
 
   function dictate() {
@@ -76,6 +128,7 @@ export default function DecisionAssistant() {
       setSpeechNotice('الإملاء الصوتي غير متاح في هذا المتصفح. يمكنك كتابة السؤال.');
       return;
     }
+    stopReading();
     const speech = new SpeechRecognition();
     speech.lang = 'ar-SA';
     speech.onresult = event => setQuestion((event.results[0]?.[0]?.transcript ?? '').slice(0, 500));
@@ -95,7 +148,7 @@ export default function DecisionAssistant() {
   return <main dir="rtl" className="min-h-screen bg-slate-100 text-slate-900">
     <header className="bg-[#0b2244] px-5 py-5 text-white">
       <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-4">
-        <h1 className="flex items-center gap-3 text-2xl font-black"><Sparkles className="text-teal-300" /> مساعد القرار الذكي</h1>
+        <h1 className="flex items-center gap-3 text-2xl font-black"><Image src="/portal-brand.svg" alt="" width={38} height={38} className="rounded-lg" /> مساعد القرار الذكي</h1>
         <Link href="/admin" className="flex items-center gap-2 text-sm text-white"><ArrowRight size={16} /> لوحة مدير النظام</Link>
       </div>
     </header>
@@ -112,9 +165,28 @@ export default function DecisionAssistant() {
           <input type="number" min="1" max="100" value={target} onChange={e => setTarget(e.target.value)}
             className="mt-2 w-full rounded-lg bg-white px-3 py-2 text-slate-900" />
         </label>
-        <button className="mt-4 text-sm underline" onClick={() => { setSnapshot(undefined); setHistory([]); setRevision(x => x + 1); }}>تحديث البيانات</button>
+        <button className="mt-4 text-sm underline" onClick={() => { stopReading(); microphone.current?.abort(); setSnapshot(undefined); setHistory([]); setRevision(x => x + 1); }}>تحديث البيانات</button>
       </aside>
       <section className="min-w-0 rounded-2xl border border-slate-200 bg-white p-4 md:p-6" aria-label="المحادثة">
+        <div className={`${robot.stage} mb-5 flex flex-wrap items-center justify-center gap-5 rounded-2xl px-4 py-5 text-white sm:justify-start`}
+          data-state={listening ? 'listening' : reading !== null ? 'speaking' : 'ready'}>
+          <div className={robot.avatar} aria-hidden="true">
+            <span className={robot.antenna} />
+            <div className={robot.head}><div className={robot.visor}>
+              <div className={robot.eyes}><span /><span /></div>
+              <div className={robot.mouth}><span /><span /><span /></div>
+            </div></div>
+            <div className={robot.body}>
+              <Image src="/portal-brand.svg" alt="" width={44} height={44} className={robot.badge} />
+            </div>
+          </div>
+          <div className="min-w-0 flex-1 basis-40">
+            <h2 className="text-xl font-black">روبوت رفاد</h2>
+            <p className="mt-1 text-sm text-blue-100" role="status">
+              {listening ? 'أستمع إلى سؤالك…' : reading !== null ? 'أقرأ الإجابة…' : history.length ? 'جاهز لسؤالك التالي' : 'جاهز للإجابة عن أسئلتك'}
+            </p>
+          </div>
+        </div>
         {!history.length && <div className="rounded-xl bg-teal-50 p-5">
           <h2 className="text-xl font-black text-teal-900">اسأل عن الحضور والزيارات الإشرافية</h2>
           <button className="mt-3 text-right text-sm font-bold text-teal-800 underline" onClick={() => ask(services[0].question)}>{services[0].question}</button>
@@ -123,6 +195,15 @@ export default function DecisionAssistant() {
           {history.map(({ question: asked, answer }, index) => <article key={index} className="space-y-3">
             <p className="rounded-xl bg-teal-100 p-3 font-bold">{asked}</p>
             <div className="rounded-xl border border-slate-200 p-4">
+              <div className="mb-2 flex items-center justify-between gap-2">
+                <span className="text-sm font-bold text-[#112d51]">روبوت رفاد</span>
+                <button type="button" onClick={() => readAnswer(index, answer.text)}
+                  className="flex items-center gap-1.5 rounded-lg bg-blue-50 px-2.5 py-2 text-sm font-bold text-[#112d51]"
+                  aria-pressed={reading === index}>
+                  {reading === index ? <VolumeX size={16} aria-hidden /> : <Volume2 size={16} aria-hidden />}
+                  {reading === index ? 'إيقاف القراءة' : 'استمع للملخص'}
+                </button>
+              </div>
               <p>{answer.text}</p>
               {!!answer.rows?.length && <div className="mt-3 overflow-x-auto"><table className="w-full text-right text-sm">
                 <thead className="bg-slate-100"><tr>{answer.headers?.map(label => <th scope="col" className="p-2" key={label}>{label}</th>)}</tr></thead>
@@ -142,7 +223,7 @@ export default function DecisionAssistant() {
             onClick={dictate} className="rounded-xl bg-slate-100 p-3"><Mic size={20} /></button>
           <button aria-label="إرسال السؤال" disabled={!question.trim()} className="rounded-xl bg-teal-700 p-3 text-white disabled:opacity-50"><Send size={20} /></button>
         </form>
-        <p role="status" className="mt-2 text-sm text-slate-600">{listening ? 'جارٍ الاستماع…' : speechNotice}</p>
+        <p role="status" className="mt-2 text-sm text-slate-600">{speechNotice}</p>
       </section>
     </div>}
   </main>;
