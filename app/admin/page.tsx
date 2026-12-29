@@ -5,7 +5,7 @@ import { Building2, Users, CalendarDays, CheckCircle2, ShieldCheck, LogOut, Prin
 import * as XLSX from 'xlsx';
 import { supabaseBrowser } from '../../lib/supabase';
 
-type School = { id: string; school_code: string; school_name: string; is_active: boolean; is_test?: boolean; manager_name?: string | null; allow_school_teacher_edit?: boolean };
+type School = { id: string; school_code: string; school_name: string; ministry_code?: string | null; is_active: boolean; is_test?: boolean; manager_name?: string | null; allow_school_teacher_edit?: boolean };
 type Teacher = { id: string; school_id: string; full_name: string; national_id: string; job_role: string; specialization: string | null; is_active: boolean };
 type Period = { id: string; period_name: string; start_date: string; end_date: string; start_hijri?: string | null; end_hijri?: string | null; auto_open_close?: boolean; is_open: boolean; allow_edit: boolean };
 type RecordRow = { id: string; period_id: string; school_id: string; teacher_id: string; status: string; direct_start_date: string | null; pre_start_hours: number; payroll_days: number; payroll_days_manual: boolean; notes: string | null; approved_at?: string | null };
@@ -126,11 +126,11 @@ export default function AdminPage() {
   const [tab,setTab]=useState('overview'), [schools,setSchools]=useState<School[]>([]), [teachers,setTeachers]=useState<Teacher[]>([]), [periods,setPeriods]=useState<Period[]>([]), [records,setRecords]=useState<RecordRow[]>([]), [allRecords,setAllRecords]=useState<RecordRow[]>([]);
   const [schoolId,setSchoolId]=useState(''), [periodId,setPeriodId]=useState(''), [message,setMessage]=useState(''), [busy,setBusy]=useState(false), [error,setError]=useState('');
   const [bulkPayrollDays,setBulkPayrollDays]=useState('');
-  const [schoolForm,setSchoolForm]=useState({school_code:'',school_name:'',manager_name:''});
+  const [schoolForm,setSchoolForm]=useState({school_code:'',school_name:'',ministry_code:'',manager_name:''});
   const [teacherForm,setTeacherForm]=useState({school_id:'',full_name:'',national_id:'',job_role:'معلم',specialization:''});
   const [editingSchoolId,setEditingSchoolId]=useState<string|null>(null);
   const [editingTeacherId,setEditingTeacherId]=useState<string|null>(null);
-  const [schoolEditForm,setSchoolEditForm]=useState({school_code:'',school_name:'',manager_name:''});
+  const [schoolEditForm,setSchoolEditForm]=useState({school_code:'',school_name:'',ministry_code:'',manager_name:''});
   const [teacherEditForm,setTeacherEditForm]=useState({school_id:'',full_name:'',national_id:'',job_role:'معلم',specialization:''});
   const [importingSchools,setImportingSchools]=useState(false), [importingTeachers,setImportingTeachers]=useState(false);
   const [periodForm,setPeriodForm]=useState({period_name:'',start_hijri:'',end_hijri:'',allow_edit:true});
@@ -288,8 +288,8 @@ export default function AdminPage() {
     setMessage('');setError('');
     if(!schoolForm.school_code.trim()||!schoolForm.school_name.trim()){setError('رمز المدرسة واسم المدرسة مطلوبان.');return;}
     setBusy(true);
-    const {error}=await sb.from('schools').insert({school_code:schoolForm.school_code.trim(),school_name:schoolForm.school_name.trim(),manager_name:schoolForm.manager_name.trim()||null,is_active:true});
-    if(error)setError('تعذر إضافة المدرسة: '+error.message);else{setMessage('تمت إضافة المدرسة بنجاح.');setSchoolForm({school_code:'',school_name:'',manager_name:''});await load();}
+    const {error}=await sb.from('schools').insert({school_code:schoolForm.school_code.trim(),school_name:schoolForm.school_name.trim(),ministry_code:schoolForm.ministry_code.trim()||null,manager_name:schoolForm.manager_name.trim()||null,is_active:true});
+    if(error)setError('تعذر إضافة المدرسة: '+error.message);else{setMessage('تمت إضافة المدرسة بنجاح.');setSchoolForm({school_code:'',school_name:'',ministry_code:'',manager_name:''});await load();}
     setBusy(false);
   }
 
@@ -418,7 +418,7 @@ export default function AdminPage() {
     await importSchoolsFromExcel(file);
   }
   function startSchoolEdit(s:School){
-    setEditingSchoolId(s.id); setSchoolEditForm({school_code:s.school_code,school_name:s.school_name,manager_name:s.manager_name||''}); setMessage(''); setError('');
+    setEditingSchoolId(s.id); setSchoolEditForm({school_code:s.school_code,school_name:s.school_name,ministry_code:s.ministry_code||'',manager_name:s.manager_name||''}); setMessage(''); setError('');
   }
   function cancelSchoolEdit(){setEditingSchoolId(null);}
 
@@ -428,7 +428,7 @@ export default function AdminPage() {
     setBusy(true);
     const duplicate=schools.find(s=>s.id!==id && s.school_code.trim()===schoolEditForm.school_code.trim());
     if(duplicate){setError('رمز المدرسة مستخدم لمدرسة أخرى.');setBusy(false);return;}
-    const {error}=await sb.from('schools').update({school_code:schoolEditForm.school_code.trim(),school_name:schoolEditForm.school_name.trim(),manager_name:schoolEditForm.manager_name.trim()||null}).eq('id',id);
+    const {error}=await sb.from('schools').update({school_code:schoolEditForm.school_code.trim(),school_name:schoolEditForm.school_name.trim(),ministry_code:schoolEditForm.ministry_code.trim()||null,manager_name:schoolEditForm.manager_name.trim()||null}).eq('id',id);
     if(error)setError('تعذر تعديل المدرسة: '+error.message);else{setMessage('تم تعديل بيانات المدرسة بنجاح.');setEditingSchoolId(null);await load();}
     setBusy(false);
   }
