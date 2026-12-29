@@ -325,6 +325,7 @@ export default function AdminPage() {
         rowNumber: index + 2,
         school_code: pickExcelValue(row, ['رمز المدرسة','رقم المدرسة','كود المدرسة','school_code','school code','code']),
         school_name: pickExcelValue(row, ['اسم المدرسة','المدرسة','school_name','school name','school']),
+        ministry_code: pickExcelValue(row, ['الرقم الوزاري','الرمز الوزاري','ministry_code','ministry code']),
         manager_name: pickExcelValue(row, ['اسم مدير المدرسة','مدير المدرسة','قائد المدرسة','اسم القائد','manager_name','manager name','manager']),
       })).filter(row => row.school_code || row.school_name);
 
@@ -344,6 +345,7 @@ export default function AdminPage() {
         school_code: row.school_code,
         school_name: row.school_name,
         manager_name: row.manager_name || null,
+        ministry_code: row.ministry_code || null,
         is_active: true,
       }));
 
@@ -392,11 +394,12 @@ export default function AdminPage() {
       const rows = schools.filter(s=>!s.is_test).map(s => ({
         'اسم المدرسة': s.school_name,
         'رمز المدرسة': String(s.school_code || ''),
+        'الرقم الوزاري': String(s.ministry_code || ''),
         'الجنس': profiles.get(s.id)?.gender || '',
         'المرحلة': profiles.get(s.id)?.stage || '',
       }));
-      const sheet = XLSX.utils.json_to_sheet(rows, {header:['اسم المدرسة','رمز المدرسة','الجنس','المرحلة']});
-      sheet['!cols'] = [{wch:45},{wch:20},{wch:18},{wch:22}];
+      const sheet = XLSX.utils.json_to_sheet(rows, {header:['اسم المدرسة','رمز المدرسة','الرقم الوزاري','الجنس','المرحلة']});
+      sheet['!cols'] = [{wch:45},{wch:20},{wch:28},{wch:18},{wch:22}];
       for (let row = 2; row <= rows.length + 1; row++) {
         const cell = sheet['B' + row];
         if (cell) { cell.t = 's'; cell.v = String(cell.v); }
