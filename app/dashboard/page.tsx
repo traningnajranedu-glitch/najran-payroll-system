@@ -280,7 +280,8 @@ export default function Dashboard() {
       full_name: t.full_name.trim(),
       national_id: t.national_id.replace(/\D/g, '').slice(0, 10),
       job_role: t.job_role,
-      specialization: t.specialization?.trim() || null
+      specialization: t.specialization?.trim() || null,
+      ministry_code_id: t.ministry_code_id || null
     }).eq('id', t.id).eq('school_id', school.id);
     if (error) {
       setMessage('تعذر حفظ بيانات الموظف: ' + error.message);
