@@ -138,7 +138,8 @@ function HijriDatePicker({value,onChange,disabled=false}:{value:string;onChange:
 
 export default function Dashboard() {
   const sb = supabaseBrowser();
-  const [teachers, setTeachers] = useState<Teacher[]>([]);\n  const [ministryCodes, setMinistryCodes] = useState<SchoolMinistryCode[]>([]);
+  const [teachers, setTeachers] = useState<Teacher[]>([]);
+  const [ministryCodes, setMinistryCodes] = useState<SchoolMinistryCode[]>([]);
   const [periods, setPeriods] = useState<Period[]>([]);
   const [period, setPeriod] = useState<Period | null>(null);
   const [school, setSchool] = useState<School | null>(null);
@@ -214,7 +215,10 @@ export default function Dashboard() {
       .eq('school_id', su.school_id)
       .eq('is_active', true)
       .order('full_name');
-    setTeachers(t || []);\n    const { data: schoolCodes, error: ministryCodesError } = await sb.from('school_ministry_codes').select('id,school_id,ministry_code').eq('school_id', su.school_id).eq('is_active', true).order('ministry_code');\n    if (ministryCodesError) setMessage('تعذر تحميل الأرقام الوزارية: '+ministryCodesError.message);\n    setMinistryCodes(schoolCodes || []);
+    setTeachers(t || []);
+    const { data: schoolCodes, error: ministryCodesError } = await sb.from('school_ministry_codes').select('id,school_id,ministry_code').eq('school_id', su.school_id).eq('is_active', true).order('ministry_code');
+    if (ministryCodesError) setMessage('تعذر تحميل الأرقام الوزارية: '+ministryCodesError.message);
+    setMinistryCodes(schoolCodes || []);
 
     const { data: p } = await sb.from('payroll_periods').select('*').order('start_date', { ascending: false });
     const { data: acts } = await sb.from('school_activities').select('id,name,description,is_active').eq('is_active', true).order('created_at', { ascending: false });
