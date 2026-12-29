@@ -7,7 +7,8 @@ import AchievementPanel from '../../components/AchievementPanel';
 import { indicatorWeek, madrasatiMean } from '../../lib/weekly-indicators';
 import { supabaseBrowser } from '../../lib/supabase';
 
-type Teacher = { id: string; full_name: string; national_id: string; job_role: string; specialization: string | null; ministry_code_id: string | null };\ntype SchoolMinistryCode = { id:string; school_id:string; ministry_code:string };
+type Teacher = { id: string; full_name: string; national_id: string; job_role: string; specialization: string | null; ministry_code_id: string | null };
+type SchoolMinistryCode = { id:string; school_id:string; ministry_code:string };
 type Period = { id: string; period_name: string; start_date: string; end_date: string; start_hijri?: string | null; end_hijri?: string | null; auto_open_close?: boolean; is_open: boolean; allow_edit: boolean };
 type PayrollRow = { id?: string; teacher_id: string; direct_start_date: string | null; pre_start_hours: number; absence_days: number; notes: string | null; status: string; approved_at?: string | null };
 type School = { id: string; school_code: string; school_name: string; manager_name: string | null; stamp_path: string | null; manager_signature_path: string | null; allow_school_teacher_edit?: boolean };
