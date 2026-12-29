@@ -7,7 +7,8 @@ import { supabaseBrowser } from '../../../lib/supabase';
 
 type School = { id: string; school_code: string; school_name: string; is_active: boolean; is_test?: boolean; manager_name: string | null; stamp_path: string | null; manager_signature_path: string | null };
 type SchoolProfileApproval = { school_id:string; signature_path:string|null; stamp_path:string|null; gender?:string|null };
-type Teacher = { id: string; school_id: string; full_name: string; national_id: string; job_role: string; specialization: string | null };
+type Teacher = { id: string; school_id: string; full_name: string; national_id: string; job_role: string; specialization: string | null; ministry_code_id: string | null };
+type SchoolMinistryCode = { id:string; school_id:string; ministry_code:string };
 type Period = { id: string; period_name: string; start_date: string; end_date: string; start_hijri?: string | null; end_hijri?: string | null };
 type RecordRow = { id: string; school_id: string; teacher_id: string; period_id: string; status: string; direct_start_date: string | null; absence_days: number; payroll_days: number; pre_start_hours: number; notes: string | null; approved_at?: string | null };
 
@@ -32,6 +33,7 @@ export default function SchoolPayrollPrint() {
   const [allowed, setAllowed] = useState(false);
   const [schools, setSchools] = useState<School[]>([]);
   const [teachers, setTeachers] = useState<Teacher[]>([]);
+  const [ministryCodes,setMinistryCodes]=useState<SchoolMinistryCode[]>([]);
   const [profileApprovals,setProfileApprovals]=useState<SchoolProfileApproval[]>([]);
   const [periods, setPeriods] = useState<Period[]>([]);
   const [periodId, setPeriodId] = useState('');
@@ -57,16 +59,18 @@ export default function SchoolPayrollPrint() {
     if (!admin) { setAllowed(false); setLoading(false); return; }
     setAllowed(true);
 
-    const [s, t, p, committee, profileApproval] = await Promise.all([
+    const [s, t, p, committee, profileApproval, ministryCodeRows] = await Promise.all([
       sb.from('schools').select('*').order('school_name'),
-      sb.from('teachers').select('id,school_id,full_name,national_id,job_role,specialization').eq('is_active', true).order('full_name'),
+      sb.from('teachers').select('id,school_id,full_name,national_id,job_role,specialization,ministry_code_id').eq('is_active', true).order('full_name'),
       sb.from('payroll_periods').select('*').order('start_date', { ascending: false }),
       sb.from('payroll_print_settings').select('*').eq('id',1).maybeSingle(),
       sb.from('school_profiles').select('school_id,signature_path,stamp_path,gender'),
+      sb.from('school_ministry_codes').select('id,school_id,ministry_code').eq('is_active',true),
     ]);
     if (s.error || t.error || p.error) setMessage(s.error?.message || t.error?.message || p.error?.message || 'تعذر تحميل البيانات.');
     setSchools((s.data || []).filter(school => !school.is_test));
     setTeachers(t.data || []);
+    setMinistryCodes(ministryCodeRows.data || []);
     setProfileApprovals((profileApproval.data || []) as SchoolProfileApproval[]);
     setPeriods(p.data || []);
     if(committee.data){setCommitteeNames([committee.data.committee_member_1||'',committee.data.committee_member_2||'']);setHeadName(committee.data.continuing_education_head_name||'');}
@@ -304,8 +308,8 @@ export default function SchoolPayrollPrint() {
         <div className="print-main-title">طباعة مسير الرواتب</div><div className="print-portal-title">البوابة الإلكترونية لمدارس التعليم المستمر</div><div className="print-template-version">نموذج الطباعة الرسمي — {PRINT_TEMPLATE_VERSION}</div>
         <div className="print-meta"><div><b>اسم المدرسة:</b> {printMode === 'all' ? 'جميع المدارس' : (selectedSchool?.school_name || '—')}</div><div><b>فترة المسير:</b> {selectedPeriod.period_name} &nbsp; | &nbsp; من {hijriOrGregorian(selectedPeriod.start_hijri,selectedPeriod.start_date)} هـ إلى {hijriOrGregorian(selectedPeriod.end_hijri,selectedPeriod.end_date)} هـ</div></div>
         <div className="print-reward-title">مكافأة العاملين وشهادة إنهاء مهمة بمدرسة {printMode === 'all' ? 'مدارس التعليم المستمر' : (selectedSchool?.school_name || '—')} للتعليم المستمر بمنطقة نجران للعام: 1448هـ</div>
-        <table className="print-payroll-table admin-fields"><thead><tr><th>#</th><th>رمز المدرسة</th><th>اسم المدرسة</th><th>اسم الموظف</th><th>رقم الهوية</th><th>الوظيفة</th><th>التخصص</th><th>تاريخ المباشرة هجري</th><th>عدد الحصص</th><th>أيام الغياب</th><th>عدد أيام المسير</th><th>الملاحظات</th><th>الحالة</th></tr></thead><tbody>
-          {printRowsFiltered.map((r,i)=>{const s=schools.find(x=>x.id===r.school_id);const t=teachers.find(x=>x.id===r.teacher_id);return <tr key={r.id}><td>{i+1}</td><td>{s?.school_code||'—'}</td><td>{s?.school_name||'—'}</td><td className="employee-name">{t?.full_name||'—'}</td><td>{t?.national_id||'—'}</td><td>{t?.job_role||'—'}</td><td>{t?.specialization||'—'}</td><td>{gregorianToHijri(r.direct_start_date)||'—'}</td><td>{r.pre_start_hours??0}</td><td>{r.absence_days??0}</td><td>{r.payroll_days??0}</td><td>{r.notes||'—'}</td><td>{r.status||'—'}</td></tr>})}
+        <table className="print-payroll-table admin-fields"><thead><tr><th>#</th>{printMode==='all'?<th>الرقم الوزاري للمدرسة</th>:<th>رمز المدرسة</th>}<th>اسم المدرسة</th><th>اسم الموظف</th><th>رقم الهوية</th><th>الوظيفة</th><th>التخصص</th><th>تاريخ المباشرة هجري</th><th>عدد الحصص</th><th>أيام الغياب</th><th>عدد أيام المسير</th><th>الملاحظات</th><th>الحالة</th></tr></thead><tbody>
+          {printRowsFiltered.map((r,i)=>{const s=schools.find(x=>x.id===r.school_id);const t=teachers.find(x=>x.id===r.teacher_id);return <tr key={r.id}><td>{i+1}</td><td>{printMode==='all'?(ministryCodes.find(c=>c.id===t?.ministry_code_id&&c.school_id===r.school_id)?.ministry_code||'—'):(s?.school_code||'—')}</td><td>{s?.school_name||'—'}</td><td className="employee-name">{t?.full_name||'—'}</td><td>{t?.national_id||'—'}</td><td>{t?.job_role||'—'}</td><td>{t?.specialization||'—'}</td><td>{gregorianToHijri(r.direct_start_date)||'—'}</td><td>{r.pre_start_hours??0}</td><td>{r.absence_days??0}</td><td>{r.payroll_days??0}</td><td>{r.notes||'—'}</td><td>{r.status||'—'}</td></tr>})}
         </tbody></table>
         {printMode==='school' && <div className="print-certification-text">تشهد إدارة المدرسة بأن المرشحين للعمل بالمدرسة والموضحة بياناتهم أعلاه قد أنهوا المهمة لشهر <b>{selectedPeriod.period_name}</b> للمدة من <b>{hijriOrGregorian(selectedPeriod.start_hijri,selectedPeriod.start_date)} هـ</b> إلى <b>{hijriOrGregorian(selectedPeriod.end_hijri,selectedPeriod.end_date)} هـ</b> بمدرسة <b>{selectedSchool?.school_name || '—'}</b> للفصل الدراسي الأول للعام 1448هـ<div className="print-certification-closing">للإحاطة والاطلاع ،،،،،،</div></div>}
         {printMode==='school' ? <div className="print-approval-grid">
