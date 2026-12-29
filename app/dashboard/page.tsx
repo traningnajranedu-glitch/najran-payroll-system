@@ -7,7 +7,7 @@ import AchievementPanel from '../../components/AchievementPanel';
 import { indicatorWeek, madrasatiMean } from '../../lib/weekly-indicators';
 import { supabaseBrowser } from '../../lib/supabase';
 
-type Teacher = { id: string; full_name: string; national_id: string; job_role: string; specialization: string | null };
+type Teacher = { id: string; full_name: string; national_id: string; job_role: string; specialization: string | null; ministry_code_id: string | null };\ntype SchoolMinistryCode = { id:string; school_id:string; ministry_code:string };
 type Period = { id: string; period_name: string; start_date: string; end_date: string; start_hijri?: string | null; end_hijri?: string | null; auto_open_close?: boolean; is_open: boolean; allow_edit: boolean };
 type PayrollRow = { id?: string; teacher_id: string; direct_start_date: string | null; pre_start_hours: number; absence_days: number; notes: string | null; status: string; approved_at?: string | null };
 type School = { id: string; school_code: string; school_name: string; manager_name: string | null; stamp_path: string | null; manager_signature_path: string | null; allow_school_teacher_edit?: boolean };
@@ -137,7 +137,7 @@ function HijriDatePicker({value,onChange,disabled=false}:{value:string;onChange:
 
 export default function Dashboard() {
   const sb = supabaseBrowser();
-  const [teachers, setTeachers] = useState<Teacher[]>([]);
+  const [teachers, setTeachers] = useState<Teacher[]>([]);\n  const [ministryCodes, setMinistryCodes] = useState<SchoolMinistryCode[]>([]);
   const [periods, setPeriods] = useState<Period[]>([]);
   const [period, setPeriod] = useState<Period | null>(null);
   const [school, setSchool] = useState<School | null>(null);
@@ -209,11 +209,11 @@ export default function Dashboard() {
 
     const { data: t } = await sb
       .from('teachers')
-      .select('id,full_name,national_id,job_role,specialization')
+      .select('id,full_name,national_id,job_role,specialization,ministry_code_id')
       .eq('school_id', su.school_id)
       .eq('is_active', true)
       .order('full_name');
-    setTeachers(t || []);
+    setTeachers(t || []);\n    const { data: schoolCodes, error: ministryCodesError } = await sb.from('school_ministry_codes').select('id,school_id,ministry_code').eq('school_id', su.school_id).eq('is_active', true).order('ministry_code');\n    if (ministryCodesError) setMessage('تعذر تحميل الأرقام الوزارية: '+ministryCodesError.message);\n    setMinistryCodes(schoolCodes || []);
 
     const { data: p } = await sb.from('payroll_periods').select('*').order('start_date', { ascending: false });
     const { data: acts } = await sb.from('school_activities').select('id,name,description,is_active').eq('is_active', true).order('created_at', { ascending: false });
@@ -562,13 +562,14 @@ export default function Dashboard() {
           </div>
           <div className="overflow-x-auto">
             <table className="w-full text-sm">
-              <thead className="bg-gray-50"><tr><th className="p-4 text-right">#</th><th className="p-4 text-right">الاسم</th><th className="p-4 text-right">السجل المدني</th><th className="p-4 text-right">الوظيفة</th><th className="p-4 text-right">التخصص</th><th className="p-4 text-right">الإجراء</th></tr></thead>
+              <thead className="bg-gray-50"><tr><th className="p-4 text-right">#</th><th className="p-4 text-right">الاسم</th><th className="p-4 text-right">السجل المدني</th><th className="p-4 text-right">الوظيفة</th><th className="p-4 text-right">التخصص</th><th className="p-4 text-right">الرقم الوزاري للمدرسة</th><th className="p-4 text-right">الإجراء</th></tr></thead>
               <tbody>{teachers.map((t,i) => { const editing=editingTeacherId===t.id; return <tr key={t.id} className="border-t">
                 <td className="p-4">{i+1}</td>
                 <td className="p-4"><input disabled={!editing} value={t.full_name} onChange={e=>setTeachers(xs=>xs.map(x=>x.id===t.id?{...x,full_name:e.target.value}:x))} className="border rounded-lg px-3 py-2 w-full min-w-[190px] disabled:bg-gray-50 disabled:text-gray-700"/></td>
                 <td className="p-4"><input disabled={!editing} value={t.national_id} onChange={e=>setTeachers(xs=>xs.map(x=>x.id===t.id?{...x,national_id:e.target.value.replace(/\D/g,'').slice(0,10)}:x))} className="border rounded-lg px-3 py-2 w-full min-w-[140px] disabled:bg-gray-50 disabled:text-gray-700" maxLength={10} inputMode="numeric"/></td>
                 <td className="p-4"><select disabled={!editing} value={t.job_role} onChange={e=>setTeachers(xs=>xs.map(x=>x.id===t.id?{...x,job_role:e.target.value}:x))} className="border rounded-lg px-3 py-2 w-full min-w-[120px] disabled:bg-gray-50 disabled:text-gray-700"><option>مدير</option><option>معلم</option><option>إداري</option><option>مستخدم</option><option>حارس</option></select></td>
                 <td className="p-4"><input disabled={!editing} value={t.specialization||''} onChange={e=>setTeachers(xs=>xs.map(x=>x.id===t.id?{...x,specialization:e.target.value}:x))} className="border rounded-lg px-3 py-2 w-full min-w-[160px] disabled:bg-gray-50 disabled:text-gray-700"/></td>
+                <td className="p-4"><select disabled={!editing || !teacherDataEditable} value={t.ministry_code_id||''} onChange={e=>setTeachers(xs=>xs.map(x=>x.id===t.id?{...x,ministry_code_id:e.target.value||null}:x))} className="border rounded-lg px-3 py-2 w-full min-w-[170px] disabled:bg-gray-50 disabled:text-gray-700"><option value="">اختر الرقم الوزاري</option>{ministryCodes.map(code=><option key={code.id} value={code.id}>{code.ministry_code}</option>)}</select>{ministryCodes.length===0?<span className="text-xs text-amber-700">لا توجد أرقام وزارية مسجلة لهذه المدرسة</span>:null}</td>
                 <td className="p-4">{teacherDataEditable ? (editing ? <button type="button" disabled={savingTeachers} onClick={()=>saveSingleTeacher(t)} className="bg-emerald-700 text-white px-4 py-2 rounded-lg font-bold disabled:opacity-50">{savingTeachers?'جارٍ الحفظ…':'حفظ'}</button> : <button type="button" disabled={savingTeachers} onClick={()=>setEditingTeacherId(t.id)} className="bg-[var(--navy)] text-white px-4 py-2 rounded-lg font-bold disabled:opacity-50">تعديل</button>) : null}</td>
               </tr>; })}</tbody>
             </table>
